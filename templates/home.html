@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Home - EMS{% endblock %}
+{% block extra_css %}
+<style>
+    .hero-banner {
+        border-radius: 10px;
+        padding: 22px;
+        margin-bottom: 22px;
+        color: #fff;
+    }
+    .hero-admin {
+        background: linear-gradient(135deg, #4c1d95, #7c3aed);
+    }
+    .hero-employee {
+        background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    }
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 22px;
+    }
+    .stat-card {
+        background: #fff;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px;
+    }
+    .stat-num {
+        font-size: 1.7rem;
+        font-weight: 700;
+        color: var(--primary);
+        margin-top: 4px;
+    }
+    .role-admin .stat-num { color: var(--admin-accent); }
+</style>
+{% endblock %}
+{% block content %}
+<div class="hero-banner {% if is_admin %}hero-admin{% else %}hero-employee{% endif %}">
+    <h1>Welcome, {{ session.get("full_name") }}</h1>
+    <p style="opacity:0.92; font-size:0.95rem;">
+        {% if is_admin %}
+            Admin Mode &mdash; Full access to Add, Edit, Update, and Delete employee records.
+        {% else %}
+            Employee View Mode &mdash; Read-only access to view employee directory details.
+        {% endif %}
+    </p>
+</div>
+
+{% if is_admin %}
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="text-muted">Total Employees</div>
+        <div class="stat-num">{{ total_emp }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="text-muted">Departments</div>
+        <div class="stat-num">{{ total_dept }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="text-muted">Registered Accounts</div>
+        <div class="stat-num">{{ total_users }}</div>
+    </div>
+</div>
+{% endif %}
+
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">
+            {% if is_admin %}Employee Directory (ID Ascending){% else %}Employee Directory (View Only){% endif %}
+        </h3>
+        <a href="{{ url_for('employees') }}" class="btn {% if is_admin %}btn-admin{% else %}btn-primary{% endif %} btn-sm">
+            {% if is_admin %}Manage Employees{% else %}View All Employees{% endif %}
+        </a>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    {% if is_admin %}<th>Salary</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for emp in home_employees %}
+                <tr>
+                    <td>{{ emp.id }}</td>
+                    <td>{{ emp.emp_name }}</td>
+                    <td>{{ emp.email }}</td>
+                    <td>{{ emp.department }}</td>
+                    <td>{{ emp.designation }}</td>
+                    {% if is_admin %}<td>{{ emp.salary }}</td>{% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{% if is_admin %}6{% else %}5{% endif %}" class="text-muted" style="text-align:center;">
+                        No employee records found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

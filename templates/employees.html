@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Employees - EMS{% endblock %}
+{% block extra_css %}
+<style>
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        align-items: end;
+    }
+    .search-row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+    }
+    .search-row input {
+        flex: 1;
+        min-width: 220px;
+    }
+    .edit-form {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+    .edit-form input {
+        width: 105px;
+        padding: 5px 7px;
+        font-size: 0.8rem;
+    }
+</style>
+{% endblock %}
+{% block content %}
+{% if message %}
+    <div class="alert {% if message_type == 'error' %}alert-error{% else %}alert-success{% endif %}">
+        {{ message }}
+    </div>
+{% endif %}
+
+{% if is_admin %}
+<div class="card">
+    <h2>Add New Employee (Admin Only)</h2>
+    <form method="POST" action="{{ url_for('employees') }}" class="form-grid">
+        <div>
+            <label for="emp_name">Employee Name<span class="req">*</span></label>
+            <input type="text" id="emp_name" name="emp_name" placeholder="Enter employee name" required>
+        </div>
+        <div>
+            <label for="emp_email">Email ID<span class="req">*</span></label>
+            <input type="email" id="emp_email" name="emp_email" placeholder="Enter mail id" required>
+        </div>
+        <div>
+            <label for="department">Department<span class="req">*</span></label>
+            <input type="text" id="department" name="department" placeholder="Enter department" required>
+        </div>
+        <div>
+            <label for="designation">Designation<span class="req">*</span></label>
+            <input type="text" id="designation" name="designation" placeholder="Enter designation" required>
+        </div>
+        <div>
+            <label for="phone">Phone</label>
+            <input type="text" id="phone" name="phone" placeholder="Enter phone number">
+        </div>
+        <div>
+            <label for="salary">Salary<span class="req">*</span></label>
+            <input type="number" step="0.01" min="0" id="salary" name="salary" placeholder="Enter salary" required>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-success" style="width:100%;">Add Employee</button>
+        </div>
+    </form>
+</div>
+{% else %}
+<div class="alert alert-success">
+    You are signed in as an <strong>Employee</strong>. You can view and search employee details, while adding, editing, or deleting is restricted to Admins.
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Employees List</h2>
+
+    <form method="GET" action="{{ url_for('employees') }}" class="search-row">
+        <input
+            type="text"
+            name="q"
+            value="{{ search_query }}"
+            placeholder="Search by employee name or department..."
+        >
+        <button type="submit" class="btn btn-primary">Search</button>
+        {% if search_query %}
+            <a href="{{ url_for('employees') }}" class="btn" style="background:#64748b;">Clear</a>
+        {% endif %}
+    </form>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Phone</th>
+                    {% if is_admin %}
+                        <th>Salary</th>
+                        <th>Edit / Update</th>
+                        <th>Delete</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for emp in employees %}
+                <tr>
+                    <td>{{ emp.id }}</td>
+                    <td>{{ emp.emp_name }}</td>
+                    <td>{{ emp.email }}</td>
+                    <td>{{ emp.department }}</td>
+                    <td>{{ emp.designation }}</td>
+                    <td>{{ emp.phone or '-' }}</td>
+                    {% if is_admin %}
+                        <td>{{ emp.salary }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('edit_employee', emp_id=emp.id) }}" class="edit-form">
+                                <input type="text" name="emp_name" value="{{ emp.emp_name }}" placeholder="Name" title="Employee Name" required>
+                                <input type="email" name="emp_email" value="{{ emp.email }}" placeholder="Email" title="Email ID" required>
+                                <input type="text" name="department" value="{{ emp.department }}" placeholder="Department" title="Department" required>
+                                <input type="text" name="designation" value="{{ emp.designation }}" placeholder="Designation" title="Designation" required>
+                                <input type="text" name="phone" value="{{ emp.phone or '' }}" placeholder="Mobile No" title="Mobile / Phone Number">
+                                <input type="number" step="0.01" min="0" name="salary" value="{{ emp.salary }}" placeholder="Salary" title="Salary" required>
+                                <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                            </form>
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('delete_employee', emp_id=emp.id) }}" onsubmit="return confirm('Delete {{ emp.emp_name }}?');">
+                                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                            </form>
+                        </td>
+                    {% endif %}
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{% if is_admin %}9{% else %}6{% endif %}" class="text-muted" style="text-align:center;">
+                        No matching employees found.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

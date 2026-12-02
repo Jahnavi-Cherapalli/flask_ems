@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Admin Page - EMS{% endblock %}
+{% block content %}
+<div class="card">
+    <h2>Admin Management Console</h2>
+    <p class="text-muted" style="margin-bottom:16px;">
+        Manage user accounts and assign <strong>admin</strong> or <strong>employee</strong> roles.
+    </p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Full Name</th>
+                    <th>Email</th>
+                    <th>Department</th>
+                    <th>Designation</th>
+                    <th>Current Role</th>
+                    <th>Change Role</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in users %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.full_name }}</td>
+                    <td>{{ u.email }}</td>
+                    <td>{{ u.department }}</td>
+                    <td>{{ u.designation }}</td>
+                    <td><span class="badge-role" style="color:#0f172a; background:#e2e8f0;">{{ u.role }}</span></td>
+                    <td>
+                        <form method="POST" action="{{ url_for('admin_panel') }}" style="display:flex; gap:6px; align-items:center;">
+                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                            <select name="role" style="width:auto; padding:5px 8px;">
+                                <option value="employee" {% if u.role == 'employee' %}selected{% endif %}>employee</option>
+                                <option value="admin" {% if u.role == 'admin' %}selected{% endif %}>admin</option>
+                            </select>
+                            <button type="submit" class="btn btn-admin btn-sm">Save Role</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Login - EMS{% endblock %}
+{% block extra_css %}
+<style>
+    .auth-box {
+        max-width: 420px;
+        margin: 28px auto;
+        background: #fff;
+        padding: 28px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .tab-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        background: #f1f5f9;
+        padding: 5px;
+        border-radius: 8px;
+        margin-bottom: 18px;
+    }
+    .tab-btn {
+        border: none;
+        background: transparent;
+        padding: 9px;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        color: #475569;
+    }
+    .tab-btn.active-emp {
+        background: var(--primary);
+        color: #fff;
+    }
+    .tab-btn.active-adm {
+        background: var(--admin-accent);
+        color: #fff;
+    }
+    .field { margin-bottom: 14px; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="auth-box">
+    <div class="tab-bar">
+        <button
+            type="button"
+            id="tabEmp"
+            class="tab-btn {% if login_mode == 'employee' %}active-emp{% endif %}"
+            onclick="setMode('employee')"
+        >Employee Login</button>
+        <button
+            type="button"
+            id="tabAdm"
+            class="tab-btn {% if login_mode == 'admin' %}active-adm{% endif %}"
+            onclick="setMode('admin')"
+        >Admin Login</button>
+    </div>
+
+    <h2 id="loginHeading">
+        {% if login_mode == 'admin' %}Admin Login{% else %}Employee Login{% endif %}
+    </h2>
+    <p class="text-muted" style="margin-bottom:16px;">
+        Sign in with your email id (<span class="req">*</span> required).
+    </p>
+
+    {% if registered %}
+        <div class="alert alert-success">Registration successful! Please log in.</div>
+    {% endif %}
+
+    {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('login') }}">
+        <input type="hidden" name="login_mode" id="loginModeInput" value="{{ login_mode }}">
+
+        <div class="field">
+            <label for="email">Email ID<span class="req">*</span></label>
+            <input type="email" id="email" name="email" placeholder="Enter your mail id" required>
+        </div>
+
+        <div class="field">
+            <label for="password">Password<span class="req">*</span></label>
+            <input type="password" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn {% if login_mode == 'admin' %}btn-admin{% else %}btn-primary{% endif %}" style="width:100%;">
+            {% if login_mode == 'admin' %}Login as Admin{% else %}Login as Employee{% endif %}
+        </button>
+
+        <div style="text-align:right; margin-bottom:14px;">
+            <a href="{{ url_for('forgot_password') }}" style="font-size:0.86rem; text-decoration:none;">Forgot Password?</a>
+        </div>
+    </form>
+
+    <p class="text-muted" style="text-align:center; margin-top:16px;">
+        New user? <a href="{{ url_for('register') }}">Create an account</a>
+    </p>
+</div>
+
+<script>
+function setMode(mode) {
+    document.getElementById("loginModeInput").value = mode;
+    const tabEmp = document.getElementById("tabEmp");
+    const tabAdm = document.getElementById("tabAdm");
+    const heading = document.getElementById("loginHeading");
+    const btn = document.getElementById("loginSubmitBtn");
+
+    tabEmp.className = "tab-btn";
+    tabAdm.className = "tab-btn";
+    btn.className = "btn";
+
+    if (mode === "admin") {
+        tabAdm.classList.add("active-adm");
+        heading.textContent = "Admin Login";
+        btn.classList.add("btn-admin");
+        btn.textContent = "Login as Admin";
+    } else {
+        tabEmp.classList.add("active-emp");
+        heading.textContent = "Employee Login";
+        btn.classList.add("btn-primary");
+        btn.textContent = "Login as Employee";
+    }
+    btn.style.width = "100%";
+}
+</script>
+{% endblock %}

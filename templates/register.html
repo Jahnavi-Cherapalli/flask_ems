@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}Create Account - EMS{% endblock %}
+{% block extra_css %}
+<style>
+    .auth-box {
+        max-width: 450px;
+        margin: 16px auto;
+        background: #fff;
+        padding: 28px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .field { margin-bottom: 14px; }
+    .other-input { margin-top: 8px; }
+    .rule-box {
+        background: #f8fafc;
+        border-left: 3px solid var(--primary);
+        padding: 9px 12px;
+        font-size: 0.82rem;
+        color: #334155;
+        margin-bottom: 16px;
+        border-radius: 4px;
+    }
+</style>
+{% endblock %}
+{% block content %}
+<div class="auth-box">
+    <h2>Create Account</h2>
+    <p class="text-muted" style="margin-bottom:14px;">Fields marked with <span class="req">*</span> are required.</p>
+
+    <div class="rule-box">
+        Password must be at least <strong>8 characters</strong> and include at least <strong>1 uppercase letter (A–Z)</strong>.
+    </div>
+
+    {% if errors %}
+        <div class="alert alert-error">
+            <ul style="padding-left:18px;">
+                {% for err in errors %}
+                    <li>{{ err }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('register') }}">
+        <div class="field">
+            <label for="full_name">Full Name<span class="req">*</span></label>
+            <input
+                type="text"
+                id="full_name"
+                name="full_name"
+                placeholder="Enter your name"
+                value="{{ form_data.full_name }}"
+                minlength="2"
+                required
+            >
+        </div>
+
+        <div class="field">
+            <label for="email">Email ID<span class="req">*</span></label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter your mail id"
+                value="{{ form_data.email }}"
+                required
+            >
+        </div>
+
+        <div class="field">
+            <label for="dept_select">Department<span class="req">*</span></label>
+            <select id="dept_select" name="dept_select" onchange="handleDepartmentChange()" required>
+                {% for dept_name in dept_designations.keys() %}
+                    <option value="{{ dept_name }}" {% if form_data.dept_select == dept_name %}selected{% endif %}>
+                        {{ dept_name }}
+                    </option>
+                {% endfor %}
+                <option value="Other" {% if form_data.dept_select == 'Other' %}selected{% endif %}>Other</option>
+            </select>
+            <input
+                type="text"
+                id="dept_other"
+                name="dept_other"
+                class="other-input"
+                placeholder="Enter other department"
+                value="{{ form_data.dept_other }}"
+                style="display: {% if form_data.dept_select == 'Other' %}block{% else %}none{% endif %};"
+            >
+        </div>
+
+        <div class="field">
+            <label for="desig_select">Designation<span class="req">*</span></label>
+            <select id="desig_select" name="desig_select" onchange="toggleOther('desig_select', 'desig_other')" required></select>
+            <input
+                type="text"
+                id="desig_other"
+                name="desig_other"
+                class="other-input"
+                placeholder="Enter other designation"
+                value="{{ form_data.desig_other }}"
+                style="display: {% if form_data.dept_select == 'Other' or form_data.desig_select == 'Other' %}block{% else %}none{% endif %};"
+            >
+        </div>
+
+        <div class="field">
+            <label for="password">Password (8+ chars, 1 Capital)<span class="req">*</span></label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                minlength="8"
+                pattern="(?=.*[A-Z]).{8,}"
+                title="At least 8 characters and at least one capital letter (A-Z)"
+                required
+            >
+        </div>
+
+        <div class="field">
+            <label for="confirm_password">Confirm Password<span class="req">*</span></label>
+            <input
+                type="password"
+                id="confirm_password"
+                name="confirm_password"
+                placeholder="Re-enter your password"
+                minlength="8"
+                required
+            >
+        </div>
+
+        <button type="submit" class="btn btn-success" style="width:100%;">Create Account</button>
+    </form>
+
+    <p class="text-muted" style="text-align:center; margin-top:16px;">
+        Already registered? <a href="{{ url_for('login') }}">Login here</a>
+    </p>
+</div>
+
+<script>
+const deptDesignations = {{ dept_designations | tojson }};
+const initialDesigSelect = {{ form_data.desig_select | tojson }};
+
+function populateDesignations(selectedDept, presetDesignation = null, clearOther = true) {
+    const desigSelect = document.getElementById("desig_select");
+    desigSelect.innerHTML = "";
+
+    const roleList = deptDesignations[selectedDept] || [];
+    roleList.forEach(role => {
+        const opt = document.createElement("option");
+        opt.value = role;
+        opt.textContent = role;
+        if (presetDesignation && presetDesignation === role) {
+            opt.selected = true;
+        }
+        desigSelect.appendChild(opt);
+    });
+
+    const otherOpt = document.createElement("option");
+    otherOpt.value = "Other";
+    otherOpt.textContent = "Other";
+    if (presetDesignation === "Other" || roleList.length === 0) {
+        otherOpt.selected = true;
+    }
+    desigSelect.appendChild(otherOpt);
+
+    toggleOther("desig_select", "desig_other", clearOther);
+}
+
+function handleDepartmentChange(presetDesignation = null, clearOther = true) {
+    const deptSelect = document.getElementById("dept_select");
+    toggleOther("dept_select", "dept_other", clearOther);
+    populateDesignations(deptSelect.value, presetDesignation, clearOther);
+}
+
+function toggleOther(selectId, inputId, clearWhenHidden = true) {
+    const sel = document.getElementById(selectId);
+    const inp = document.getElementById(inputId);
+    if (sel.value === "Other") {
+        inp.style.display = "block";
+        inp.required = true;
+    } else {
+        inp.style.display = "none";
+        inp.required = false;
+        if (clearWhenHidden) {
+            inp.value = "";
+        }
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    handleDepartmentChange(initialDesigSelect, false);
+});
+</script>
+{% endblock %}
