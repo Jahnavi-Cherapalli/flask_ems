@@ -5,11 +5,44 @@
     .auth-box {
         max-width: 450px;
         margin: 16px auto;
-        background: #fff;
+        background: var(--surface);
         padding: 28px;
         border-radius: 10px;
         border: 1px solid var(--border);
         box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .reg-top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+    .reg-brand-label {
+        font-size: 0.82rem;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 0.4px;
+    }
+    .reg-theme-btn {
+        background: #e2e8f0;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+        padding: 5px 11px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .reg-theme-btn:hover {
+        background: #cbd5e1;
+    }
+    html[data-theme="dark"] .reg-theme-btn {
+        background: #1e293b;
+        color: #f8fafc;
+        border-color: #475569;
+    }
+    html[data-theme="dark"] .reg-theme-btn:hover {
+        background: #334155;
     }
     .field { margin-bottom: 14px; }
     .other-input { margin-top: 8px; }
@@ -22,10 +55,23 @@
         margin-bottom: 16px;
         border-radius: 4px;
     }
+    html[data-theme="dark"] .rule-box {
+        background: #1e293b;
+        border-left-color: #60a5fa;
+        color: #e2e8f0;
+    }
+    html[data-theme="dark"] .auth-box a {
+        color: #93c5fd;
+    }
 </style>
 {% endblock %}
 {% block content %}
 <div class="auth-box">
+    <div class="reg-top-bar">
+        <span class="reg-brand-label">EMS REGISTRATION</span>
+        <button type="button" class="reg-theme-btn" data-theme-toggle onclick="toggleTheme()">Dark Theme</button>
+    </div>
+
     <h2>Create Account</h2>
     <p class="text-muted" style="margin-bottom:14px;">Fields marked with <span class="req">*</span> are required.</p>
 
