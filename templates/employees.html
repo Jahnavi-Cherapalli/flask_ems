@@ -79,12 +79,14 @@
 <div class="card">
     <h2>Employees List</h2>
 
-    <form method="GET" action="{{ url_for('employees') }}" class="search-row">
+    <form method="GET" action="{{ url_for('employees') }}" class="search-row" onsubmit="return true;">
         <input
             type="text"
+            id="empSearchInput"
             name="q"
             value="{{ search_query }}"
-            placeholder="Search by employee name or department..."
+            placeholder="Search by name, email, department, designation, or mobile..."
+            onkeyup="filterEmployeesLive()"
         >
         <button type="submit" class="btn btn-primary">Search</button>
         {% if search_query %}
@@ -93,7 +95,7 @@
     </form>
 
     <div class="table-wrap">
-        <table>
+        <table id="employeesTable">
             <thead>
                 <tr>
                     <th>ID</th>
@@ -117,7 +119,7 @@
                     <td>{{ emp.email }}</td>
                     <td>{{ emp.department }}</td>
                     <td>{{ emp.designation }}</td>
-                    <td>{{ emp.phone or '-' }}</td>
+                    <td>{{ emp.masked_phone or '-' }}</td>
                     {% if is_admin %}
                         <td>{{ emp.salary }}</td>
                         <td>
@@ -149,4 +151,16 @@
         </table>
     </div>
 </div>
+
+<script>
+function filterEmployeesLive() {
+    const query = document.getElementById("empSearchInput").value.toLowerCase().trim();
+    const rows = document.querySelectorAll("#employeesTable tbody tr");
+    rows.forEach((row) => {
+        if (row.querySelector("td[colspan]")) return;
+        const rowText = row.innerText.toLowerCase();
+        row.style.display = rowText.includes(query) ? "" : "none";
+    });
+}
+</script>
 {% endblock %}

@@ -70,6 +70,21 @@
         </div>
 
         <div class="field">
+            <label for="phone">Mobile Number<span class="req">*</span></label>
+            <input
+                type="tel"
+                id="phone"
+                name="phone"
+                placeholder="Enter 10-digit mobile number"
+                value="{{ form_data.phone or '' }}"
+                pattern="[0-9]{10}"
+                maxlength="10"
+                title="Enter a valid 10-digit mobile number"
+                required
+            >
+        </div>
+
+        <div class="field">
             <label for="dept_select">Department<span class="req">*</span></label>
             <select id="dept_select" name="dept_select" onchange="handleDepartmentChange()" required>
                 {% for dept_name in dept_designations.keys() %}

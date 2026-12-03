@@ -1,5 +1,7 @@
+import os
 import re
 from functools import wraps
+from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, session
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 import mysql.connector
@@ -11,8 +13,10 @@ from email_service import (
     send_password_reset_email,
 )
 
+load_dotenv()
+
 app = Flask(__name__)
-app.secret_key = "ems_super_secret_key_change_in_prod"
+app.secret_key = os.getenv("SECRET_KEY", "ems_super_secret_key_change_in_prod")
 serializer = URLSafeTimedSerializer(app.secret_key)
 HELPDESK_PHONE = "+91 98765 43210"
 
@@ -23,51 +27,63 @@ DEPT_DESIGNATIONS = {
         "Software Engineer",
         "Senior Software Engineer",
         "Tech Lead",
-        "Engineering Manager"
+        "Engineering Manager",
     ],
     "Human Resources": [
         "HR Intern",
         "HR Executive",
         "Talent Acquisition Specialist",
         "HR Business Partner",
-        "HR Manager"
+        "HR Manager",
     ],
     "Finance": [
         "Accounts Assistant",
         "Financial Analyst",
         "Accountant",
         "Senior Accountant",
-        "Finance Manager"
+        "Finance Manager",
     ],
     "Marketing": [
         "Marketing Intern",
         "Content Executive",
         "Digital Marketing Specialist",
         "Brand Strategist",
-        "Marketing Manager"
+        "Marketing Manager",
     ],
     "Operations": [
         "Operations Coordinator",
         "Process Analyst",
         "Operations Executive",
-        "Operations Manager"
+        "Operations Manager",
     ],
     "Sales": [
         "Sales Executive",
         "Business Development Associate",
         "Account Manager",
         "Sales Lead",
-        "Sales Manager"
-    ]
+        "Sales Manager",
+    ],
 }
+
 
 def get_db_conn():
     return mysql.connector.connect(
-        host="localhost",
-        user="root",
-        password="root1234",  # <-- Replace with your MySQL password
-        database="ems_db"
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "3306")),
+        user=os.getenv("DB_USER", "root"),
+        password=os.getenv("DB_PASSWORD", "root1234"),
+        database=os.getenv("DB_NAME", "ems_db"),
     )
+
+
+def mask_phone(phone_val) -> str:
+    """Stores full number in DB, displays first 4 digits + '******' (e.g., 9876******)."""
+    if not phone_val:
+        return "—"
+    digits = re.sub(r"\D", "", str(phone_val))
+    if len(digits) >= 4:
+        return f"{digits[:4]}******"
+    return "******"
 
 
 def validate_registration(full_name: str, email: str, password: str, department: str, designation: str):
@@ -134,6 +150,7 @@ def register():
     form_data = {
         "full_name": "",
         "email": "",
+        "phone": "",
         "dept_select": next(iter(DEPT_DESIGNATIONS.keys()), "Other"),
         "dept_other": "",
         "desig_select": "",
@@ -143,6 +160,8 @@ def register():
     if request.method == "POST":
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip().lower()
+        phone_raw = request.form.get("phone", "").strip()
+        phone_digits = re.sub(r"\D", "", phone_raw)
         dept_select = request.form.get("dept_select", "").strip()
         dept_other = request.form.get("dept_other", "").strip()
         desig_select = request.form.get("desig_select", "").strip()
@@ -153,6 +172,7 @@ def register():
         form_data.update({
             "full_name": full_name,
             "email": email,
+            "phone": phone_raw,
             "dept_select": dept_select,
             "dept_other": dept_other,
             "desig_select": desig_select,
@@ -166,6 +186,8 @@ def register():
             errors.append("Full Name must be at least 2 characters.")
         if not email or "@" not in email:
             errors.append("Valid Email ID is required.")
+        if len(phone_digits) != 10:
+            errors.append("Please enter a valid 10-digit mobile number.")
         if not department:
             errors.append("Department is required.")
         if not designation:
@@ -199,7 +221,7 @@ def register():
                     INSERT INTO employees (emp_name, email, department, designation, salary, phone)
                     VALUES (%s, %s, %s, %s, %s, %s)
                     """,
-                    (full_name, email, department, designation, 0.00, ""),
+                    (full_name, email, department, designation, 0.00, phone_digits),
                 )
                 conn.commit()
                 cursor.close()
@@ -224,6 +246,7 @@ def register():
         form_data=form_data,
         dept_designations=DEPT_DESIGNATIONS,
     )
+
 
 # ---------------- LOGIN (EMPLOYEE & ADMIN TABS) ---------------- #
 @app.route("/", methods=["GET", "POST"])
@@ -289,6 +312,8 @@ def home():
 
     cursor.execute("SELECT * FROM employees ORDER BY id ASC")
     home_employees = cursor.fetchall()
+    for emp in home_employees:
+        emp["masked_phone"] = mask_phone(emp.get("phone"))
 
     cursor.close()
     conn.close()
@@ -301,8 +326,9 @@ def home():
         total_dept=total_dept,
         total_users=total_users,
         home_employees=home_employees,
-        is_admin=is_admin
+        is_admin=is_admin,
     )
+
 
 # ---------------- HELPDESK ALERT ROUTE ---------------- #
 @app.route("/helpdesk-alert")
@@ -450,7 +476,7 @@ def employees():
                     INSERT INTO employees (emp_name, email, department, designation, salary, phone)
                     VALUES (%s, %s, %s, %s, %s, %s)
                     """,
-                    (emp_name, emp_email, department, designation, salary_val, phone)
+                    (emp_name, emp_email, department, designation, salary_val, phone),
                 )
                 conn.commit()
                 message = "Employee added successfully."
@@ -468,25 +494,46 @@ def employees():
         cursor.execute(
             """
             SELECT * FROM employees
-            WHERE emp_name LIKE %s OR department LIKE %s
+            WHERE emp_name LIKE %s
+               OR email LIKE %s
+               OR department LIKE %s
+               OR designation LIKE %s
+               OR phone LIKE %s
             ORDER BY id ASC
             """,
-            (like_pattern, like_pattern)
+            (like_pattern, like_pattern, like_pattern, like_pattern, like_pattern),
         )
     else:
         cursor.execute("SELECT * FROM employees ORDER BY id ASC")
 
     emp_list = cursor.fetchall()
+    q_lower = search_query.lower()
+    filtered_list = []
+    for emp in emp_list:
+        emp["masked_phone"] = mask_phone(emp.get("phone"))
+        if q_lower:
+            combined = " ".join([
+                str(emp.get("emp_name", "")),
+                str(emp.get("email", "")),
+                str(emp.get("department", "")),
+                str(emp.get("designation", "")),
+                str(emp.get("phone", "")),
+                str(emp["masked_phone"]),
+            ]).lower()
+            if q_lower not in combined:
+                continue
+        filtered_list.append(emp)
+
     cursor.close()
     conn.close()
 
     return render_template(
         "employees.html",
-        employees=emp_list,
+        employees=filtered_list,
         search_query=search_query,
         message=message,
         message_type=message_type,
-        is_admin=is_admin
+        is_admin=is_admin,
     )
 
 
@@ -516,16 +563,15 @@ def edit_employee(emp_id):
                     designation = %s, phone = %s, salary = %s
                 WHERE id = %s
                 """,
-                (emp_name, emp_email, department, designation, phone, salary_val, emp_id)
+                (emp_name, emp_email, department, designation, phone, salary_val, emp_id),
             )
-            # Keep matching user account details in sync if present
             cursor.execute(
                 """
                 UPDATE users
                 SET full_name = %s, department = %s, designation = %s
                 WHERE email = %s
                 """,
-                (emp_name, department, designation, emp_email)
+                (emp_name, department, designation, emp_email),
             )
             conn.commit()
         except mysql.connector.Error:
@@ -563,7 +609,7 @@ def admin_panel():
         if new_role in ("admin", "employee") and target_user_id:
             cursor.execute(
                 "UPDATE users SET role = %s WHERE id = %s",
-                (new_role, target_user_id)
+                (new_role, target_user_id),
             )
             conn.commit()
             if str(session.get("user_id")) == str(target_user_id):
@@ -600,7 +646,7 @@ def profile():
                 SET full_name = %s, department = %s, designation = %s
                 WHERE id = %s
                 """,
-                (full_name, department, designation, session["user_id"])
+                (full_name, department, designation, session["user_id"]),
             )
             cursor.execute(
                 """
@@ -608,7 +654,7 @@ def profile():
                 SET emp_name = %s, department = %s, designation = %s
                 WHERE email = %s
                 """,
-                (full_name, department, designation, session["email"])
+                (full_name, department, designation, session["email"]),
             )
             conn.commit()
             session["full_name"] = full_name
@@ -616,7 +662,7 @@ def profile():
 
     cursor.execute(
         "SELECT id, full_name, email, role, department, designation, created_at FROM users WHERE id = %s",
-        (session["user_id"],)
+        (session["user_id"],),
     )
     user_info = cursor.fetchone()
     cursor.close()
@@ -633,4 +679,4 @@ def logout():
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=False)
