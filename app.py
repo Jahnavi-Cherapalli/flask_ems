@@ -1,3 +1,4 @@
+from datetime import timedelta
 import os
 import re
 import smtplib
@@ -7,7 +8,7 @@ from email.mime.text import MIMEText
 from functools import wraps
 
 from dotenv import load_dotenv
-from flask import Flask, render_template, request, redirect, url_for, session
+from flask import Flask, jsonify, render_template, request, redirect, url_for, session
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
 import mysql.connector
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -22,6 +23,12 @@ load_dotenv()
 
 app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "ems_super_secret_key_change_in_prod")
+app.permanent_session_lifetime = timedelta(days=7)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+# Keep False on plain HTTP (like http://16.171.2.112:5000); set True only when using HTTPS
+app.config["SESSION_COOKIE_SECURE"] = False
+
 serializer = URLSafeTimedSerializer(app.secret_key)
 HELPDESK_PHONE = "+91 98765 43210"
 DEFAULT_ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "jahnavicherapalli@apicalsoftsolution.com")
@@ -200,6 +207,27 @@ def admin_required(f):
     return decorated
 
 
+# ---------------- THEME COOKIE & SESSION SYNC ---------------- #
+@app.route("/set-theme", methods=["POST"])
+def set_theme():
+    data = request.get_json(silent=True) or {}
+    theme = (data.get("theme") or request.form.get("theme") or "light").strip().lower()
+    if theme not in ("light", "dark"):
+        theme = "light"
+
+    session["theme"] = theme
+    resp = jsonify({"ok": True, "theme": theme})
+    resp.set_cookie(
+        "ems_theme",
+        theme,
+        max_age=60 * 60 * 24 * 30,
+        path="/",
+        samesite="Lax",
+        httponly=False,
+    )
+    return resp
+
+
 # ---------------- REGISTER ---------------- #
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -305,7 +333,7 @@ def register():
     )
 
 
-# ---------------- LOGIN (EMPLOYEE & ADMIN TABS) ---------------- #
+# ---------------- LOGIN (EMPLOYEE & ADMIN TABS + SESSION/COOKIES) ---------------- #
 @app.route("/", methods=["GET", "POST"])
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -339,12 +367,46 @@ def login():
                 elif login_mode == "employee" and user["role"] == "admin":
                     error = "Admin account detected. Please switch to the Admin Login tab."
                 else:
+                    session.permanent = True
+                    session["session_id"] = str(uuid.uuid4())
                     session["user_id"] = user["id"]
                     session["full_name"] = user["full_name"]
                     session["email"] = user["email"]
                     session["role"] = user["role"]
                     session["login_view"] = login_mode
-                    return redirect(url_for("home"))
+
+                    theme_cookie = (request.cookies.get("ems_theme") or session.get("theme") or "light").lower()
+                    if theme_cookie not in ("light", "dark"):
+                        theme_cookie = "light"
+                    session["theme"] = theme_cookie
+
+                    resp = redirect(url_for("home"))
+                    max_age = 60 * 60 * 24 * 7
+                    resp.set_cookie(
+                        "ems_session_id",
+                        session["session_id"],
+                        max_age=max_age,
+                        path="/",
+                        httponly=True,
+                        samesite="Lax",
+                    )
+                    resp.set_cookie(
+                        "ems_user_role",
+                        user["role"],
+                        max_age=max_age,
+                        path="/",
+                        httponly=False,
+                        samesite="Lax",
+                    )
+                    resp.set_cookie(
+                        "ems_theme",
+                        theme_cookie,
+                        max_age=60 * 60 * 24 * 30,
+                        path="/",
+                        httponly=False,
+                        samesite="Lax",
+                    )
+                    return resp
             else:
                 error = "Invalid email or password."
 
@@ -826,7 +888,7 @@ def admin_tickets():
     )
 
 
-# ---------------- PROFILE PAGE ---------------- #
+# ---------------- PROFILE PAGE (EDIT & SAVE TO DB) ---------------- #
 @app.route("/profile", methods=["GET", "POST"])
 @login_required
 def profile():
@@ -843,25 +905,29 @@ def profile():
         if len(full_name) < 2 or not department or not designation:
             error_msg = "Please fill all required basic details (*)."
         else:
-            cursor.execute(
-                """
-                UPDATE users
-                SET full_name = %s, department = %s, designation = %s
-                WHERE id = %s
-                """,
-                (full_name, department, designation, session["user_id"]),
-            )
-            cursor.execute(
-                """
-                UPDATE employees
-                SET emp_name = %s, department = %s, designation = %s
-                WHERE email = %s
-                """,
-                (full_name, department, designation, session["email"]),
-            )
-            conn.commit()
-            session["full_name"] = full_name
-            saved_msg = "Profile details saved successfully."
+            try:
+                cursor.execute(
+                    """
+                    UPDATE users
+                    SET full_name = %s, department = %s, designation = %s
+                    WHERE id = %s
+                    """,
+                    (full_name, department, designation, session["user_id"]),
+                )
+                cursor.execute(
+                    """
+                    UPDATE employees
+                    SET emp_name = %s, department = %s, designation = %s
+                    WHERE email = %s
+                    """,
+                    (full_name, department, designation, session["email"]),
+                )
+                conn.commit()
+                session["full_name"] = full_name
+                saved_msg = "Profile details saved successfully."
+            except mysql.connector.Error as err:
+                conn.rollback()
+                error_msg = f"Failed to update profile in database: {err}"
 
     cursor.execute(
         "SELECT id, full_name, email, role, department, designation, created_at FROM users WHERE id = %s",
@@ -874,11 +940,14 @@ def profile():
     return render_template("profile.html", user_info=user_info, saved_msg=saved_msg, error_msg=error_msg)
 
 
-# ---------------- LOGOUT ---------------- #
+# ---------------- LOGOUT (CLEAR SESSION & COOKIES) ---------------- #
 @app.route("/logout")
 def logout():
     session.clear()
-    return redirect(url_for("login"))
+    resp = redirect(url_for("login"))
+    resp.delete_cookie("ems_session_id", path="/")
+    resp.delete_cookie("ems_user_role", path="/")
+    return resp
 
 
 if __name__ == "__main__":

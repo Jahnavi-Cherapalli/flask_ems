@@ -7,12 +7,30 @@
         padding: 22px;
         margin-bottom: 22px;
         color: #fff;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 14px;
     }
     .hero-admin {
         background: linear-gradient(135deg, #4c1d95, #7c3aed);
     }
     .hero-employee {
         background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    }
+    .home-theme-btn {
+        background: rgba(15, 23, 42, 0.35);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        padding: 7px 13px;
+        border-radius: 6px;
+        font-size: 0.84rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .home-theme-btn:hover {
+        background: rgba(15, 23, 42, 0.55);
     }
     .stats-grid {
         display: grid;
@@ -21,7 +39,7 @@
         margin-bottom: 22px;
     }
     .stat-card {
-        background: #fff;
+        background: var(--surface);
         border: 1px solid var(--border);
         border-radius: 10px;
         padding: 18px;
@@ -33,18 +51,23 @@
         margin-top: 4px;
     }
     .role-admin .stat-num { color: var(--admin-accent); }
+    html[data-theme="dark"] .role-admin .stat-num { color: #a78bfa; }
+    html[data-theme="dark"] .stat-num { color: #60a5fa; }
 </style>
 {% endblock %}
 {% block content %}
 <div class="hero-banner {% if is_admin %}hero-admin{% else %}hero-employee{% endif %}">
-    <h1>Welcome, {{ session.get("full_name") }}</h1>
-    <p style="opacity:0.92; font-size:0.95rem;">
-        {% if is_admin %}
-            Admin Mode &mdash; Full access to Add, Edit, Update, and Delete employee records.
-        {% else %}
-            Employee View Mode &mdash; Read-only access to view employee directory details.
-        {% endif %}
-    </p>
+    <div>
+        <h1>Welcome, {{ session.get("full_name") }}</h1>
+        <p style="opacity:0.92; font-size:0.95rem;">
+            {% if is_admin %}
+                Admin Mode &mdash; Full access to Add, Edit, Update, and Delete employee records.
+            {% else %}
+                Employee View Mode &mdash; Read-only access to view employee directory details.
+            {% endif %}
+        </p>
+    </div>
+    <button type="button" class="home-theme-btn" data-theme-toggle onclick="toggleTheme()">Dark Theme</button>
 </div>
 
 {% if is_admin %}
@@ -69,9 +92,11 @@
         <h3 style="margin:0;">
             {% if is_admin %}Employee Directory (ID Ascending){% else %}Employee Directory (View Only){% endif %}
         </h3>
-        <a href="{{ url_for('employees') }}" class="btn {% if is_admin %}btn-admin{% else %}btn-primary{% endif %} btn-sm">
-            {% if is_admin %}Manage Employees{% else %}View All Employees{% endif %}
-        </a>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="{{ url_for('employees') }}" class="btn {% if is_admin %}btn-admin{% else %}btn-primary{% endif %} btn-sm">
+                {% if is_admin %}Manage Employees{% else %}View All Employees{% endif %}
+            </a>
+        </div>
     </div>
 
     <div class="table-wrap">

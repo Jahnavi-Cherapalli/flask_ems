@@ -1,9 +1,42 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ session.get('theme', 'light') }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}Employee Management System{% endblock %}</title>
+    <script>
+        (function () {
+            const cookieMatch = document.cookie.match(/(?:^|;\s*)ems_theme=(dark|light)/);
+            const saved = localStorage.getItem("ems_theme") || (cookieMatch ? cookieMatch[1] : "{{ session.get('theme', 'light') }}");
+            document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
+        })();
+
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+            const next = current === "dark" ? "light" : "dark";
+            document.documentElement.setAttribute("data-theme", next);
+            localStorage.setItem("ems_theme", next);
+            document.cookie = "ems_theme=" + next + "; path=/; max-age=" + (60 * 60 * 24 * 30) + "; SameSite=Lax";
+            updateThemeButtons(next);
+            fetch("/set-theme", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ theme: next })
+            }).catch(() => {});
+        }
+
+        function updateThemeButtons(theme) {
+            const label = theme === "dark" ? "Light Theme" : "Dark Theme";
+            document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
+                btn.textContent = label;
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const current = document.documentElement.getAttribute("data-theme") || "light";
+            updateThemeButtons(current);
+        });
+    </script>
     <style>
         :root {
             --bg: #f1f5f9;
@@ -35,6 +68,59 @@
         body.role-employee .navbar {
             background: #0f172a;
             border-bottom: 3px solid var(--primary);
+        }
+
+        /* Dark Theme Overrides (crisp contrast & clear readability) */
+        html[data-theme="dark"] {
+            --bg: #0b1120;
+            --surface: #111827;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --border: #263248;
+        }
+        html[data-theme="dark"] .card,
+        html[data-theme="dark"] .stat-card {
+            background: #111827;
+            color: #f8fafc;
+            border-color: #263248;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+        html[data-theme="dark"] input,
+        html[data-theme="dark"] select,
+        html[data-theme="dark"] textarea {
+            background: #1e293b;
+            color: #f8fafc;
+            border-color: #334155;
+        }
+        html[data-theme="dark"] th {
+            background: #1e293b;
+            color: #f8fafc;
+            border-bottom-color: #334155;
+        }
+        html[data-theme="dark"] td {
+            border-bottom-color: #1f2937;
+            color: #e2e8f0;
+        }
+        html[data-theme="dark"] footer {
+            background: #060a14;
+            color: #cbd5e1;
+            border-top: 1px solid #1e293b;
+        }
+
+        /* Theme Toggle Button */
+        .theme-btn {
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .theme-btn:hover {
+            background: rgba(255, 255, 255, 0.24);
         }
 
         /* Navbar (only shown after login) */
@@ -221,6 +307,7 @@
                 <a href="{{ url_for('helpdesk') }}">Helpdesk</a>
             {% endif %}
             <a href="{{ url_for('profile') }}">Profile</a>
+            <button type="button" class="theme-btn" data-theme-toggle onclick="toggleTheme()">Dark Theme</button>
             <a href="{{ url_for('logout') }}" class="logout-link">Logout</a>
         </div>
     </nav>

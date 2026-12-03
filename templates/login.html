@@ -5,11 +5,44 @@
     .auth-box {
         max-width: 420px;
         margin: 28px auto;
-        background: #fff;
+        background: var(--surface);
         padding: 28px;
         border-radius: 10px;
         border: 1px solid var(--border);
         box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    .login-top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 14px;
+    }
+    .login-brand-label {
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--muted);
+        letter-spacing: 0.3px;
+    }
+    .login-theme-btn {
+        background: #e2e8f0;
+        color: #0f172a;
+        border: 1px solid #cbd5e1;
+        padding: 5px 11px;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .login-theme-btn:hover {
+        background: #cbd5e1;
+    }
+    html[data-theme="dark"] .login-theme-btn {
+        background: #1e293b;
+        color: #f8fafc;
+        border-color: #475569;
+    }
+    html[data-theme="dark"] .login-theme-btn:hover {
+        background: #334155;
     }
     .tab-bar {
         display: grid;
@@ -20,6 +53,9 @@
         border-radius: 8px;
         margin-bottom: 18px;
     }
+    html[data-theme="dark"] .tab-bar {
+        background: #1e293b;
+    }
     .tab-btn {
         border: none;
         background: transparent;
@@ -28,6 +64,9 @@
         font-weight: 600;
         cursor: pointer;
         color: #475569;
+    }
+    html[data-theme="dark"] .tab-btn {
+        color: #cbd5e1;
     }
     .tab-btn.active-emp {
         background: var(--primary);
@@ -42,6 +81,11 @@
 {% endblock %}
 {% block content %}
 <div class="auth-box">
+    <div class="login-top-bar">
+        <span class="login-brand-label">EMS PORTAL</span>
+        <button type="button" class="login-theme-btn" data-theme-toggle onclick="toggleTheme()">Dark Theme</button>
+    </div>
+
     <div class="tab-bar">
         <button
             type="button"
@@ -89,7 +133,7 @@
             {% if login_mode == 'admin' %}Login as Admin{% else %}Login as Employee{% endif %}
         </button>
 
-        <div style="text-align:right; margin-bottom:14px;">
+        <div style="text-align:right; margin-top:10px; margin-bottom:14px;">
             <a href="{{ url_for('forgot_password') }}" style="font-size:0.86rem; text-decoration:none;">Forgot Password?</a>
         </div>
     </form>
