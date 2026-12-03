@@ -1,6 +1,11 @@
 import os
 import re
+import smtplib
+import uuid
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from functools import wraps
+
 from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, session
 from itsdangerous import URLSafeTimedSerializer, SignatureExpired, BadSignature
@@ -19,6 +24,7 @@ app = Flask(__name__)
 app.secret_key = os.getenv("SECRET_KEY", "ems_super_secret_key_change_in_prod")
 serializer = URLSafeTimedSerializer(app.secret_key)
 HELPDESK_PHONE = "+91 98765 43210"
+DEFAULT_ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "jahnavicherapalli@apicalsoftsolution.com")
 
 DEPT_DESIGNATIONS = {
     "Engineering": [
@@ -84,6 +90,57 @@ def mask_phone(phone_val) -> str:
     if len(digits) >= 4:
         return f"{digits[:4]}******"
     return "******"
+
+
+def get_admin_emails(cursor):
+    """Fetch admin emails from users table; fallback to default admin email."""
+    try:
+        cursor.execute(
+            "SELECT email FROM users WHERE LOWER(role) = 'admin' AND email IS NOT NULL AND email != ''"
+        )
+        rows = cursor.fetchall()
+        emails = [row["email"].strip() for row in rows if row.get("email") and row["email"].strip()]
+        if emails:
+            return list(dict.fromkeys(emails))
+    except mysql.connector.Error:
+        pass
+    return [DEFAULT_ADMIN_EMAIL]
+
+
+def notify_admins_new_ticket(admin_emails, ticket_code, emp_name, emp_email, subject, category, priority, description):
+    smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    sender_email = os.getenv("SMTP_SENDER_EMAIL")
+    app_password = os.getenv("SMTP_APP_PASSWORD")
+
+    if not sender_email or not app_password or not admin_emails:
+        return False, "SMTP credentials or admin email not configured"
+
+    msg = MIMEMultipart()
+    msg["From"] = sender_email
+    msg["To"] = ", ".join(admin_emails)
+    msg["Subject"] = f"[EMS Helpdesk #{ticket_code}] {subject}"
+
+    body = (
+        f"New Helpdesk Ticket Raised\n"
+        f"--------------------------\n"
+        f"Ticket ID : {ticket_code}\n"
+        f"Employee  : {emp_name} ({emp_email})\n"
+        f"Category  : {category}\n"
+        f"Priority  : {priority}\n"
+        f"Subject   : {subject}\n\n"
+        f"Issue Details:\n{description}\n"
+    )
+    msg.attach(MIMEText(body, "plain"))
+
+    try:
+        with smtplib.SMTP(smtp_server, smtp_port) as server:
+            server.starttls()
+            server.login(sender_email, app_password)
+            server.sendmail(sender_email, admin_emails, msg.as_string())
+        return True, None
+    except Exception as exc:
+        return False, str(exc)
 
 
 def validate_registration(full_name: str, email: str, password: str, department: str, designation: str):
@@ -340,12 +397,10 @@ def helpdesk_alert():
 
     conn = get_db_conn()
     cursor = conn.cursor(dictionary=True)
-    cursor.execute("SELECT email FROM users WHERE role = 'admin'")
-    admins = cursor.fetchall()
+    admin_emails = get_admin_emails(cursor)
     cursor.close()
     conn.close()
 
-    admin_emails = [row["email"] for row in admins if row.get("email")]
     ok, err = send_helpdesk_issue_email(
         admin_emails=admin_emails,
         emp_name=emp_name,
@@ -355,13 +410,92 @@ def helpdesk_alert():
     )
 
     if ok:
-        session["flash_msg"] = f"Help desk alert sent to Admin. You can also call {HELPDESK_PHONE}."
+        session["flash_msg"] = "Help desk alert sent to Admin."
         session["flash_type"] = "success"
     else:
-        session["flash_msg"] = f"Help Desk: {HELPDESK_PHONE} ({err})"
+        session["flash_msg"] = f"Help desk alert could not be sent ({err})."
         session["flash_type"] = "error"
 
-    return redirect(request.referrer or url_for("home"))
+    return redirect(request.referrer or url_for("helpdesk"))
+
+
+# ---------------- EMPLOYEE HELPDESK TICKETS ---------------- #
+@app.route("/helpdesk", methods=["GET", "POST"])
+@login_required
+def helpdesk():
+    user_id = session["user_id"]
+    emp_name = session.get("full_name", "Employee")
+    emp_email = session.get("email", "")
+
+    conn = get_db_conn()
+    cursor = conn.cursor(dictionary=True)
+
+    if request.method == "POST":
+        subject = request.form.get("subject", "").strip()
+        category = request.form.get("category", "General").strip()
+        priority = request.form.get("priority", "Medium").strip()
+        description = request.form.get("description", "").strip()
+
+        if not subject or not description:
+            session["flash_msg"] = "Please enter both Subject and Issue Description to raise a ticket."
+            session["flash_type"] = "error"
+        else:
+            ticket_code = f"TKT-{uuid.uuid4().hex[:6].upper()}"
+            cursor.execute(
+                """
+                INSERT INTO helpdesk_tickets
+                    (ticket_code, user_id, employee_name, employee_email, subject, category, priority, description, status)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Open')
+                """,
+                (ticket_code, user_id, emp_name, emp_email, subject, category, priority, description),
+            )
+            conn.commit()
+
+            admin_emails = get_admin_emails(cursor)
+            ok, err = notify_admins_new_ticket(
+                admin_emails=admin_emails,
+                ticket_code=ticket_code,
+                emp_name=emp_name,
+                emp_email=emp_email,
+                subject=subject,
+                category=category,
+                priority=priority,
+                description=description,
+            )
+            if ok:
+                session["flash_msg"] = f"Ticket {ticket_code} created and sent to admin!"
+                session["flash_type"] = "success"
+            else:
+                session["flash_msg"] = f"Ticket {ticket_code} created, but email alert failed: {err}"
+                session["flash_type"] = "error"
+
+        cursor.close()
+        conn.close()
+        return redirect(url_for("helpdesk"))
+
+    cursor.execute(
+        """
+        SELECT id, ticket_code, subject, category, priority, description, status, admin_reply, assigned_to, created_at
+        FROM helpdesk_tickets
+        WHERE user_id = %s
+        ORDER BY created_at DESC
+        """,
+        (user_id,),
+    )
+    my_tickets = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    flash_msg = session.pop("flash_msg", None)
+    flash_type = session.pop("flash_type", "success")
+
+    return render_template(
+        "helpdesk.html",
+        tickets=my_tickets,
+        flash_msg=flash_msg,
+        flash_type=flash_type,
+        is_admin=(session.get("role") == "admin"),
+    )
 
 
 # ---------------- FORGOT PASSWORD ROUTE ---------------- #
@@ -621,6 +755,75 @@ def admin_panel():
     conn.close()
 
     return render_template("admin.html", users=users)
+
+
+# ---------------- ADMIN TICKETS QUEUE ---------------- #
+@app.route("/admin/tickets", methods=["GET", "POST"])
+@admin_required
+def admin_tickets():
+    conn = get_db_conn()
+    cursor = conn.cursor(dictionary=True)
+
+    if request.method == "POST":
+        ticket_id = request.form.get("ticket_id")
+        new_status = request.form.get("status", "Open").strip()
+        admin_reply = request.form.get("admin_reply", "").strip()
+        assign_to_me = request.form.get("assign_to_me")
+
+        if new_status not in ("Open", "In Progress", "Resolved"):
+            new_status = "Open"
+
+        admin_email = session.get("email") or DEFAULT_ADMIN_EMAIL
+        if ticket_id:
+            if assign_to_me:
+                cursor.execute(
+                    """
+                    UPDATE helpdesk_tickets
+                    SET status = %s, admin_reply = %s, assigned_to = %s
+                    WHERE id = %s
+                    """,
+                    (new_status, admin_reply, admin_email, ticket_id),
+                )
+            else:
+                cursor.execute(
+                    """
+                    UPDATE helpdesk_tickets
+                    SET status = %s, admin_reply = %s
+                    WHERE id = %s
+                    """,
+                    (new_status, admin_reply, ticket_id),
+                )
+            conn.commit()
+            session["flash_msg"] = "Ticket updated successfully."
+            session["flash_type"] = "success"
+
+        cursor.close()
+        conn.close()
+        return redirect(url_for("admin_tickets"))
+
+    status_filter = request.args.get("status", "").strip()
+    if status_filter in ("Open", "In Progress", "Resolved"):
+        cursor.execute(
+            "SELECT * FROM helpdesk_tickets WHERE status = %s ORDER BY created_at DESC",
+            (status_filter,),
+        )
+    else:
+        cursor.execute("SELECT * FROM helpdesk_tickets ORDER BY created_at DESC")
+
+    all_tickets = cursor.fetchall()
+    cursor.close()
+    conn.close()
+
+    flash_msg = session.pop("flash_msg", None)
+    flash_type = session.pop("flash_type", "success")
+
+    return render_template(
+        "admin_tickets.html",
+        tickets=all_tickets,
+        active_status=status_filter,
+        flash_msg=flash_msg,
+        flash_type=flash_type,
+    )
 
 
 # ---------------- PROFILE PAGE ---------------- #

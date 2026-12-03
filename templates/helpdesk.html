@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Helpdesk - EMS{% endblock %}
+{% block extra_css %}
+<style>
+    textarea {
+        width: 100%;
+        min-height: 110px;
+        padding: 9px 11px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        font-size: 0.92rem;
+        font-family: inherit;
+        resize: vertical;
+    }
+    .form-group { margin-bottom: 14px; }
+    .status-badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        background: #e2e8f0;
+        color: #1e293b;
+    }
+</style>
+{% endblock %}
+{% block content %}
+{% if flash_msg %}
+<div class="alert {% if flash_type == 'error' %}alert-error{% else %}alert-success{% endif %}">
+    {{ flash_msg }}
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Raise a Helpdesk Ticket</h2>
+    <p class="text-muted" style="margin-bottom: 16px;">
+        Describe your issue below and submit to create a ticket and notify the Admin.
+    </p>
+    <form method="POST" action="{{ url_for('helpdesk') }}">
+        <div class="form-group">
+            <label for="subject">Subject <span class="req">*</span></label>
+            <input type="text" id="subject" name="subject" placeholder="Brief summary of your issue" required>
+        </div>
+        <div class="form-group">
+            <label for="category">Category</label>
+            <select id="category" name="category">
+                <option value="General">General</option>
+                <option value="Payroll / HR">Payroll / HR</option>
+                <option value="IT / Access">IT / Access</option>
+                <option value="Portal Issue">Portal Issue</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="priority">Priority</label>
+            <select id="priority" name="priority">
+                <option value="Low">Low</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="High">High</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="description">Issue Description <span class="req">*</span></label>
+            <textarea id="description" name="description" placeholder="Write full details of your issue..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Create Ticket</button>
+    </form>
+</div>
+
+<div class="card">
+    <h3>My Tickets</h3>
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket ID</th>
+                    <th>Subject</th>
+                    <th>Category</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Admin Reply</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tickets %}
+                <tr>
+                    <td><strong>{{ t.ticket_code }}</strong></td>
+                    <td>
+                        <strong>{{ t.subject }}</strong><br>
+                        <span class="text-muted">{{ t.description }}</span>
+                    </td>
+                    <td>{{ t.category }}</td>
+                    <td>{{ t.priority }}</td>
+                    <td><span class="status-badge">{{ t.status }}</span></td>
+                    <td>{{ t.admin_reply or "Pending" }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-muted" style="text-align:center;">No tickets raised yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

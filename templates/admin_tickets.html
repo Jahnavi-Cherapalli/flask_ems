@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Tickets - Admin EMS{% endblock %}
+{% block extra_css %}
+<style>
+    .filter-bar {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+    }
+    .filter-link {
+        padding: 6px 12px;
+        border-radius: 6px;
+        text-decoration: none;
+        font-size: 0.85rem;
+        font-weight: 600;
+        background: #e2e8f0;
+        color: #0f172a;
+    }
+    .filter-link.active {
+        background: var(--admin-accent);
+        color: #fff;
+    }
+    .inline-form {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 220px;
+    }
+    .check-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.82rem;
+        font-weight: 500;
+    }
+    .check-row input[type="checkbox"] {
+        width: auto;
+    }
+</style>
+{% endblock %}
+{% block content %}
+{% if flash_msg %}
+<div class="alert {% if flash_type == 'error' %}alert-error{% else %}alert-success{% endif %}">
+    {{ flash_msg }}
+</div>
+{% endif %}
+
+<div class="card">
+    <h2>Employee Helpdesk Tickets</h2>
+    <div class="filter-bar">
+        <a href="{{ url_for('admin_tickets') }}" class="filter-link {% if not active_status %}active{% endif %}">All</a>
+        <a href="{{ url_for('admin_tickets', status='Open') }}" class="filter-link {% if active_status == 'Open' %}active{% endif %}">Open</a>
+        <a href="{{ url_for('admin_tickets', status='In Progress') }}" class="filter-link {% if active_status == 'In Progress' %}active{% endif %}">In Progress</a>
+        <a href="{{ url_for('admin_tickets', status='Resolved') }}" class="filter-link {% if active_status == 'Resolved' %}active{% endif %}">Resolved</a>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Ticket</th>
+                    <th>Employee</th>
+                    <th>Issue</th>
+                    <th>Assigned To</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in tickets %}
+                <tr>
+                    <td>
+                        <strong>{{ t.ticket_code }}</strong><br>
+                        <span class="text-muted">{{ t.priority }}</span>
+                    </td>
+                    <td>
+                        {{ t.employee_name }}<br>
+                        <span class="text-muted">{{ t.employee_email }}</span>
+                    </td>
+                    <td>
+                        <strong>{{ t.subject }}</strong> <span class="text-muted">({{ t.category }})</span><br>
+                        <span class="text-muted">{{ t.description }}</span>
+                    </td>
+                    <td>{{ t.assigned_to or "Unassigned" }}</td>
+                    <td>
+                        <form method="POST" action="{{ url_for('admin_tickets') }}" class="inline-form">
+                            <input type="hidden" name="ticket_id" value="{{ t.id }}">
+                            <select name="status">
+                                <option value="Open" {% if t.status == 'Open' %}selected{% endif %}>Open</option>
+                                <option value="In Progress" {% if t.status == 'In Progress' %}selected{% endif %}>In Progress</option>
+                                <option value="Resolved" {% if t.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                            </select>
+                            <input type="text" name="admin_reply" value="{{ t.admin_reply or '' }}" placeholder="Admin reply...">
+                            <label class="check-row">
+                                <input type="checkbox" name="assign_to_me" value="1">
+                                Assign to me
+                            </label>
+                            <button type="submit" class="btn btn-admin btn-sm">Update</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="text-muted" style="text-align:center;">No tickets found.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

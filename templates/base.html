@@ -212,11 +212,13 @@
         </a>
         <button type="button" class="nav-toggle" onclick="document.getElementById('navMenu').classList.toggle('open')">☰</button>
         <div class="nav-menu" id="navMenu">
-            <a href="{{ url_for('helpdesk_alert') }}" title="Click to notify Admin about a portal issue">Help Desk: +91 98765 43210</a>
             <a href="{{ url_for('home') }}">Home</a>
             <a href="{{ url_for('employees') }}">Employees</a>
             {% if session.get("role") == "admin" %}
                 <a href="{{ url_for('admin_panel') }}">Admin Page</a>
+                <a href="{{ url_for('admin_tickets') }}">Tickets</a>
+            {% else %}
+                <a href="{{ url_for('helpdesk') }}">Helpdesk</a>
             {% endif %}
             <a href="{{ url_for('profile') }}">Profile</a>
             <a href="{{ url_for('logout') }}" class="logout-link">Logout</a>
